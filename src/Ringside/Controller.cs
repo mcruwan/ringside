@@ -24,6 +24,7 @@ public sealed class Controller : IHost
     readonly CodexSource _codex = new();
     ClaudeSource? _claudeWork;
     string _claudeWorkKey = "";
+    AntigravitySource? _antigravity;
     readonly UsageHistory _history = new();
     readonly Alerts _alerts = new();
     Updates _updates = null!;
@@ -31,7 +32,7 @@ public sealed class Controller : IHost
     TrayIcon? _tray;
     Reading? _last;
     bool _busy, _hidden, _started, _quitting;
-    (bool Split, bool Claude, bool ClaudeWork, bool Codex) _layout;
+    (bool Split, bool Claude, bool ClaudeWork, bool Codex, bool Antigravity) _layout;
     SettingsWindow? _settingsWin;
     OnboardingWindow? _onboarding;
     QuickPanel? _panel;
@@ -128,13 +129,14 @@ public sealed class Controller : IHost
     {
         foreach (var w in _widgets.ToList()) { w.Close(); }
         _widgets.Clear();
-        _layout = (_s.Split, _s.ShowClaude, _s.ShowClaudeWork, _s.ShowCodex);
+        _layout = (_s.Split, _s.ShowClaude, _s.ShowClaudeWork, _s.ShowCodex, _s.ShowAntigravity);
         bool hint = !_s.HintShown;
         if (_s.Split && _s.ShowClaude && _s.ShowCodex)
         {
             // Split apart, the second Claude account stays with the first.
             var claude = NewWidget("Claude", new[] { "Claude", Settings.ClaudeWorkName }.Where(_s.Shows).ToArray(), hint);
-            var codex = NewWidget("Codex", new[] { "Codex" }, false);
+            // and Antigravity stays with Codex.
+            var codex = NewWidget("Codex", new[] { "Codex", AntigravitySource.Name }.Where(_s.Shows).ToArray(), false);
             claude.Place(_s.ClaudeX is null ? at : null);
             if (_s.CodexX is null)
             {
@@ -150,7 +152,7 @@ public sealed class Controller : IHost
         }
         else
         {
-            var providers = new[] { "Claude", Settings.ClaudeWorkName, "Codex" }.Where(_s.Shows).ToArray();
+            var providers = new[] { "Claude", Settings.ClaudeWorkName, "Codex", AntigravitySource.Name }.Where(_s.Shows).ToArray();
             NewWidget("Both", providers, hint).Place(at);
         }
         if (_hidden) foreach (var w in _widgets) w.Hide();
@@ -206,6 +208,7 @@ public sealed class Controller : IHost
         var now = DateTimeOffset.Now;
         _claude.AskSoon(now);
         _claudeWork?.AskSoon(now);
+        _antigravity?.AskSoon(now);
         _ = RefreshAsync();
     }
 
@@ -223,8 +226,12 @@ public sealed class Controller : IHost
             if (work is not null) work.AskClaudeCode = _s.ModelLimits;
             _claude.ShowExtraUsage = _s.ExtraUsage;
             if (work is not null) work.ShowExtraUsage = _s.ExtraUsage;
-            var (claude, codex, claudeWork) = await Task.Run(() => (_claude.Read(now), _codex.Read(now), work?.Read(now)));
-            var reading = new Reading(claude, codex, now, new Dictionary<string, DateTimeOffset?>()) { ClaudeWork = claudeWork };
+            if (_s.ShowAntigravity) _antigravity ??= new AntigravitySource();
+            var agy = _s.ShowAntigravity ? _antigravity : null;
+            var (claude, codex, claudeWork, antigravity) =
+                await Task.Run(() => (_claude.Read(now), _codex.Read(now), work?.Read(now), agy?.Read(now)));
+            var reading = new Reading(claude, codex, now, new Dictionary<string, DateTimeOffset?>())
+                { ClaudeWork = claudeWork, Antigravity = antigravity };
             foreach (var snap in reading.All()) _history.Record(snap, now);
             var runsOut = new Dictionary<string, DateTimeOffset?>();
             foreach (var snap in reading.All())
@@ -267,13 +274,14 @@ public sealed class Controller : IHost
     {
         if (_started)
         {
-            var layout = (_s.Split, _s.ShowClaude, _s.ShowClaudeWork, _s.ShowCodex);
+            var layout = (_s.Split, _s.ShowClaude, _s.ShowClaudeWork, _s.ShowCodex, _s.ShowAntigravity);
             if (layout != _layout)
             {
                 var at = _widgets.FirstOrDefault()?.Position;
                 BuildWidgets(_s.Split ? null : at);
                 // A meter just turned on has no reading yet.
-                if (_s.ShowClaudeWork && _last?.ClaudeWork is null) _ = RefreshAsync();
+                if ((_s.ShowClaudeWork && _last?.ClaudeWork is null) || (_s.ShowAntigravity && _last?.Antigravity is null))
+                    _ = RefreshAsync();
             }
             else foreach (var w in _widgets) w.Apply(!_s.HintShown);
             if (_last is not null)
@@ -319,7 +327,7 @@ public sealed class Controller : IHost
             _s.Save();
             BuildWidgets();
         }
-        _layout = (_s.Split, _s.ShowClaude, _s.ShowClaudeWork, _s.ShowCodex);
+        _layout = (_s.Split, _s.ShowClaude, _s.ShowClaudeWork, _s.ShowCodex, _s.ShowAntigravity);
         ApplyAll();
     }
 
@@ -447,6 +455,7 @@ public sealed class Controller : IHost
             Item("Used (fills up)", () => Change(s => s.Fill = FillMode.Used), _s.Fill == FillMode.Used, true),
             Item("Left (drains like a tank)", () => Change(s => s.Fill = FillMode.Left), _s.Fill == FillMode.Left, true)));
         menu.Add(Item("Second Claude account (Claude Work)", () => Change(s => s.ShowClaudeWork = !s.ShowClaudeWork), _s.ShowClaudeWork));
+        menu.Add(Item("Antigravity (Google)", () => Change(s => s.ShowAntigravity = !s.ShowAntigravity), _s.ShowAntigravity));
         menu.Add(Item("Limits for one model, such as Fable (asks Claude Code)", () => { Change(s => s.ModelLimits = !s.ModelLimits); _ = RefreshAsync(); }, _s.ModelLimits));
         menu.Add(Item("Extra usage, where a Claude account has it", () => { Change(s => s.ExtraUsage = !s.ExtraUsage); _ = RefreshAsync(); }, _s.ExtraUsage));
         if (_s.ShowClaude && _s.ShowCodex)

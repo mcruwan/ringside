@@ -62,12 +62,15 @@ public static class Palette
     public const string CodexDefault = "#19C39C";
     /// <summary>A second Claude account: Sky, far from Clay, Mint and the amber and red warnings.</summary>
     public const string ClaudeWorkDefault = "#4EA8F5";
+    /// <summary>Antigravity: Orchid, apart from Clay, Mint, Sky and the amber and red warnings.</summary>
+    public const string AntigravityDefault = "#C26AE8";
     public const string Brand = "#8B7CF6";
 
     static string DefaultFor(string provider) => provider switch
     {
         "Codex" => CodexDefault,
         Settings.ClaudeWorkName => ClaudeWorkDefault,
+        AntigravitySource.Name => AntigravityDefault,
         _ => ClaudeDefault,
     };
 

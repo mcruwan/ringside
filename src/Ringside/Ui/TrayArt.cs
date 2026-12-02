@@ -60,6 +60,7 @@ public static class TrayArt
         if (s.ShowClaude) parts.Add(Part("Claude"));
         if (s.ShowClaudeWork) parts.Add(Part(Settings.ClaudeWorkName));
         if (s.ShowCodex) parts.Add(Part("Codex"));
+        if (s.ShowAntigravity) parts.Add(Part(AntigravitySource.Name));
         return "Ringside: " + string.Join(" · ", parts);
     }
 }

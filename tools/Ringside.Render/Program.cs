@@ -36,6 +36,7 @@ static class Program
             .With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" })
             .SetupWithoutStarting();
 
+        if (what is "all" or "stills" or "accounts") Accounts();
         if (what is "all" or "stills") Stills();
         if (what is "all" or "frames") Frames();
         if (what is "all" or "stills") Social();
@@ -59,6 +60,34 @@ static class Program
         v.Configure(s, providers.Length == 0 ? new[] { "Claude", "Codex" } : providers);
         v.Show(r);
         return v;
+    }
+
+    /// <summary>All four meters: both Claude accounts, Codex, and Antigravity after Codex.</summary>
+    static void Accounts()
+    {
+        var r = Reading.Sample(Now);
+        var work = new Snapshot(Settings.ClaudeWorkName, null, new[]
+        {
+            new LimitWindow("5-hour", 14, Now.AddHours(1).AddMinutes(20), ResetKind.Exact, false),
+            new LimitWindow("Weekly", 35, Now.AddDays(4), ResetKind.Exact, false),
+            new LimitWindow("Fable", 11, Now.AddDays(4), ResetKind.Exact, false),
+        }, Now.AddMinutes(-1), TimeSpan.FromMinutes(60), null, "");
+        string Z(DateTimeOffset t) => t.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ");
+        var agy = AntigravitySource.Build(new AntigravitySource.Answer(AntigravitySource.Parse(
+            $"Gemini Models\tWeekly Limit Remaining\t91%\t{Z(Now.AddDays(6))}\n" +
+            $"Gemini Models\tFive Hour Limit Remaining\t73%\t{Z(Now.AddHours(3))}\n" +
+            $"Claude and GPT models\tWeekly Limit Remaining\t96%\t{Z(Now.AddDays(6))}\n" +
+            "Claude and GPT models\tFive Hour Limit Remaining\t100%\t1970-01-01T00:00:00Z\n"), Now.AddMinutes(-1)), Now);
+        r = r with { ClaudeWork = work, Antigravity = agy };
+        var four = new[] { "Claude", Settings.ClaudeWorkName, "Codex", AntigravitySource.Name };
+        Settings All(Action<Settings>? e = null) => Look(s => { s.ShowClaudeWork = true; s.ShowAntigravity = true; e?.Invoke(s); });
+        Save("accounts-card", Desk(Widget(All(), r, four)));
+        Save("accounts-orb", Desk(Widget(All(s => s.View = ViewKind.Orb), r, four)));
+        Save("accounts-pill", Desk(Widget(All(s => s.View = ViewKind.Pill), r, four)));
+        Save("accounts-split", Desk(Row(
+            Widget(All(), r, "Claude", Settings.ClaudeWorkName),
+            new Border { Width = 30 },
+            Widget(All(), r, "Codex", AntigravitySource.Name))));
     }
 
     static void Stills()

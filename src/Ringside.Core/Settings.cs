@@ -64,6 +64,11 @@ public sealed class Settings
     /// <summary>Claude Code's config folder for that account, relative to the home folder or absolute.</summary>
     public string ClaudeWorkConfigDir { get; set; } = ".claude-company";
 
+    // ---- Antigravity (off until turned on) ----------------------------------------------------
+    // Google's coding agent, read from its own "agy usage" command; shown after Codex.
+    public bool ShowAntigravity { get; set; }
+    public string AntigravityColor { get; set; } = Palette.AntigravityDefault;
+
     /// <summary>
     /// Limits for a single model, such as the weekly "Fable" one (off until turned on). Only Claude
     /// Code knows them, so Ringside runs its /usage command every ten minutes for each Claude
@@ -137,10 +142,11 @@ public sealed class Settings
         Opacity = Math.Clamp(Opacity, 0.4, 1.0);
         WarnAt = Math.Clamp(Math.Round(WarnAt), 30, 90);
         AlertAt = Math.Clamp(Math.Round(AlertAt), WarnAt + 5, 99);
-        if (!ShowClaude && !ShowCodex && !ShowClaudeWork) ShowClaude = ShowCodex = true;
+        if (!ShowClaude && !ShowCodex && !ShowClaudeWork && !ShowAntigravity) ShowClaude = ShowCodex = true;
         if (!Palette.TryParse(ClaudeColor, out _)) ClaudeColor = Palette.ClaudeDefault;
         if (!Palette.TryParse(CodexColor, out _)) CodexColor = Palette.CodexDefault;
         if (!Palette.TryParse(ClaudeWorkColor, out _)) ClaudeWorkColor = Palette.ClaudeWorkDefault;
+        if (!Palette.TryParse(AntigravityColor, out _)) AntigravityColor = Palette.AntigravityDefault;
         if (string.IsNullOrWhiteSpace(ClaudeWorkAppFolder)) ClaudeWorkAppFolder = "Claude-Company";
         if (string.IsNullOrWhiteSpace(ClaudeWorkConfigDir)) ClaudeWorkConfigDir = ".claude-company";
         // Splitting only means something with two meters.
@@ -153,6 +159,7 @@ public sealed class Settings
     {
         "Codex" => CodexColor,
         ClaudeWorkName => ClaudeWorkColor,
+        AntigravitySource.Name => AntigravityColor,
         _ => ClaudeColor,
     };
 
@@ -160,6 +167,7 @@ public sealed class Settings
     {
         "Codex" => ShowCodex,
         ClaudeWorkName => ShowClaudeWork,
+        AntigravitySource.Name => ShowAntigravity,
         _ => ShowClaude,
     };
 

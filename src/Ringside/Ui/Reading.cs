@@ -9,10 +9,14 @@ public sealed record Reading(Snapshot Claude, Snapshot Codex, DateTimeOffset Now
     /// <summary>The second Claude account, when its meter is on.</summary>
     public Snapshot? ClaudeWork { get; init; }
 
+    /// <summary>Antigravity, when its meter is on.</summary>
+    public Snapshot? Antigravity { get; init; }
+
     public Snapshot Of(string provider) => provider switch
     {
         "Codex" => Codex,
         Settings.ClaudeWorkName => ClaudeWork ?? Snapshot.Empty(Settings.ClaudeWorkName, "Waiting for the second Claude account", ""),
+        AntigravitySource.Name => Antigravity ?? Snapshot.Empty(AntigravitySource.Name, "Asking Antigravity", ""),
         _ => Claude,
     };
 
@@ -22,6 +26,7 @@ public sealed record Reading(Snapshot Claude, Snapshot Codex, DateTimeOffset Now
         yield return Claude;
         if (ClaudeWork is not null) yield return ClaudeWork;
         yield return Codex;
+        if (Antigravity is not null) yield return Antigravity;
     }
 
     public DateTimeOffset? RunsOutFor(string provider) => RunsOut.TryGetValue(provider, out var t) ? t : null;
